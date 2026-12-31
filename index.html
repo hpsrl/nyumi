@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Nyumi</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect x=%224%22 y=%2213%22 width=%2256%22 height=%2242%22 rx=%2211%22 fill=%22%23b3a2fa%22 stroke=%22%233b2a8c%22 stroke-width=%224%22/%3E%3Cpath d=%22M7 19 32 39 57 19Q54 14 49 14H15Q10 14 7 19Z%22 fill=%22%238f7bf2%22 stroke=%22%233b2a8c%22 stroke-width=%224%22 stroke-linejoin=%22round%22/%3E%3Ccircle cx=%2222%22 cy=%2243%22 r=%223.500%22 fill=%22%232f1d33%22/%3E%3Ccircle cx=%2242%22 cy=%2243%22 r=%223.500%22 fill=%22%232f1d33%22/%3E%3Cpath d=%22M28 46q4 4 8 0%22 fill=%22none%22 stroke=%22%232f1d33%22 stroke-width=%222.600%22 stroke-linecap=%22round%22/%3E%3C/svg%3E">
+  <meta name="claude:search" content="Website untuk menulis surat digital yang tertutup di dalam amplop. Pengguna menulis pesan, memilih suasana, menempel stiker dan foto, lalu mendapat link. Penerima mengetuk amplop untuk membuka surat dan bisa membalas. Mirip kartu ucapan digital atau surat cinta online.">
+  <meta name="description" content="Tulis surat digital, segel, lalu kirim. Hilang sendiri dalam 24 jam.">
+  <meta property="og:title" content="Psst, ada yang disegel di sini">
+  <meta property="og:description" content="Ketuk amplopnya sebelum hilang dalam 24 jam.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Nyumi">
+  <!-- Gambar saat link dibagikan di WhatsApp dan lainnya. Alamatnya harus lengkap, tidak bisa hanya "pratinjau.jpg". -->
+  <meta property="og:image" content="https://nyumi.me/pratinjau.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Nyumi si amplop tersegel mengedip di malam tahun baru, dengan tulisan Buka aku!">
+  <meta name="twitter:card" content="summary_large_image">
+  <!-- Font: hanya huruf Latin yang diminta (daftarnya jadi 20 KB, bukan 729 KB) dan tidak menahan tampilan.
+       Huruf Jepang, Korea, dan lainnya baru diunduh kalau dipakai, lihat hurufLain() di app.js. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="https://fonts.googleapis.com/css2?family=Darumadrop+One&family=Zen+Maru+Gothic:wght@500;700;900&family=Playpen+Sans:wght@400;600&family=Caveat:wght@500;700&family=Klee+One:wght@400;600&family=Gaegu:wght@400;700&family=Shantell+Sans:wght@400;600&display=swap&text=%20%21%22%23%24%25%26%27%28%29%2A%2B%2C-.%2F0123456789%3A%3B%3C%3D%3E%3F%40ABCDEFGHIJKLMNOPQRSTUVWXYZ%5B%5C%5D%5E_%60abcdefghijklmnopqrstuvwxyz%7B%7C%7D~%C2%A0%C2%A1%C2%AA%C2%B0%C2%B5%C2%BA%C2%BF%C3%80%C3%81%C3%82%C3%83%C3%84%C3%85%C3%86%C3%87%C3%88%C3%89%C3%8A%C3%8B%C3%8C%C3%8D%C3%8E%C3%8F%C3%90%C3%91%C3%92%C3%93%C3%94%C3%95%C3%96%C3%98%C3%99%C3%9A%C3%9B%C3%9C%C3%9D%C3%9E%C3%9F%C3%A0%C3%A1%C3%A2%C3%A3%C3%A4%C3%A5%C3%A6%C3%A7%C3%A8%C3%A9%C3%AA%C3%AB%C3%AC%C3%AD%C3%AE%C3%AF%C3%B0%C3%B1%C3%B2%C3%B3%C3%B4%C3%B5%C3%B6%C3%B8%C3%B9%C3%BA%C3%BB%C3%BC%C3%BD%C3%BE%C3%BF%E2%80%98%E2%80%99%E2%80%9C%E2%80%9D%E2%80%A6%E2%80%93%E2%80%94%E2%80%A2">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Kalau yang dibuka link surat, datanya diminta sekarang juga, tanpa menunggu file lain selesai diunduh
+    const idAwal = location.protocol !== 'file:' && !('demo' in document.documentElement.dataset)
+      && (location.hash || location.pathname).match(/^(?:\/|#s-)([A-Za-z0-9]{8})$/)?.[1];
+    let intipAwal = idAwal && fetch('/api/intip', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: idAwal }) });
+    if (intipAwal) intipAwal.catch(() => {}); // kesalahannya ditangani di api()
+  </script>
+</head>
+<body data-suasana="harapan">
+
+  <div id="pemandangan" aria-hidden="true"></div>
+  <canvas id="efek" aria-hidden="true"></canvas>
+
+  <!-- Tampil paling awal, sebelum kode selesai diunduh atau saat menunggu data surat -->
+  <div id="menunggu" role="status">
+    <svg viewBox="0 0 120 92" aria-hidden="true"><g fill="#d9d0ff" stroke="#3b2a8c" stroke-width="6" stroke-linejoin="round"><rect x="6" y="6" width="108" height="80" rx="14"/><path fill="#8f7bf2" d="M8 16Q10 6 22 6H98Q110 6 112 16 92 42 66 54 60 57 54 54 28 42 8 16Z"/></g><circle cx="60" cy="52" r="13" fill="#ffd84d" stroke="#3b2a8c" stroke-width="5"/></svg>
+    <p>Bentar, lagi diantar...</p>
+  </div>
+
+  <!-- LAYAR DEPAN: pilih perasaan, lihat dunianya berubah -->
+  <main id="layar-depan" hidden>
+    <div class="sapa">
+      <h1 class="logo" id="judul"></h1>
+      <p class="slogan">New year, new me.</p>
+      <p id="ajakan"></p>
+    </div>
+    <div class="panggung">
+      <p class="balon" id="ucapan" aria-live="polite"></p>
+      <button type="button" id="maskot" aria-label="Colek Nyumi"></button>
+    </div>
+    <div class="mulai">
+      <h2 id="tanya">Lagi mau bilang apa?</h2>
+      <div id="pilih-tema" role="group" aria-labelledby="tanya"></div>
+      <a class="utama" id="ke-tulis" href="#tulis"></a>
+      <a class="tautan" id="ke-contoh">Intip contoh suratnya dulu</a>
+      <p class="fakta">Nggak perlu akun. Bisa dikunci. Hilang sendiri dalam 24 jam.</p>
+    </div>
+  </main>
+
+  <!-- LAYAR 1: menulis surat, dibagi tiga langkah -->
+  <main id="layar-tulis" data-langkah="1" hidden>
+    <header>
+      <a class="logo" href="#"></a>
+      <nav id="langkah" aria-label="Langkah menulis surat">
+        <button type="button" data-ke="1">Tulis</button>
+        <button type="button" data-ke="2">Hias</button>
+        <button type="button" data-ke="3">Segel</button>
+      </nav>
+    </header>
+    <form id="form-surat">
+      <div class="kolom-surat">
+        <div class="lebar"><div class="kertas" id="kertas-tulis">
+          <label class="baris">Untuk <input id="untuk" spellcheck="false" maxlength="30" required placeholder="nama dia" autocomplete="off"></label>
+          <textarea id="pesan" rows="1" spellcheck="false" maxlength="1000" required aria-label="Isi pesan" placeholder="Halo, sebenarnya aku mau bilang..."></textarea>
+          <div class="ruang-foto"></div>
+          <label class="baris kanan">Dari <input id="dari" spellcheck="false" maxlength="30" placeholder="kosong = anonim" autocomplete="off"></label>
+          <div class="stiker-area" id="stiker-tulis"></div>
+        </div></div>
+        <p id="sisa"></p>
+        <div id="alat-stiker" hidden>
+          <button type="button" data-aksi="kecil">Kecilkan</button>
+          <button type="button" data-aksi="besar">Besarkan</button>
+          <button type="button" data-aksi="putar">Putar</button>
+          <button type="button" data-aksi="bingkai" hidden>Bingkai</button>
+          <button type="button" data-aksi="hapus">Hapus</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="bagian" data-bagian="1">
+          <div>
+            <div class="tema-kini"><img id="gambar-tema" alt=""><b id="nama-tema"></b><button type="button" id="ganti-tema" aria-expanded="false" aria-controls="suasana">Ganti tema</button></div>
+            <div id="suasana" role="radiogroup" aria-label="Tema surat" hidden>
+              <label><input type="radio" name="suasana" value="harapan" checked><span><img alt="" data-tema="harapan">Resolusi</span></label>
+              <label><input type="radio" name="suasana" value="suka"><span><img alt="" data-tema="suka">Suka</span></label>
+              <label><input type="radio" name="suasana" value="maaf"><span><img alt="" data-tema="maaf">Maaf</span></label>
+              <label><input type="radio" name="suasana" value="terimakasih"><span><img alt="" data-tema="terimakasih">Makasih</span></label>
+              <label><input type="radio" name="suasana" value="random"><span><img alt="" data-tema="random">Random</span></label>
+            </div>
+          </div>
+          <section>
+            <h2>Stuck di kata pertama?</h2>
+            <p class="saran">Nggak usah puitis. Yang sampai ke orang itu niatnya.</p>
+            <div id="pembuka"></div>
+          </section>
+        </div>
+
+        <div class="bagian" data-bagian="2">
+        <section>
+          <h2 id="judul-stiker">Stiker untuk suratmu</h2>
+          <div class="tab" id="tab-stiker">
+            <button type="button" data-tab="stiker" aria-pressed="true">Stiker</button>
+            <button type="button" data-tab="musik" aria-pressed="false">Musik</button>
+            <button type="button" data-tab="gambar" aria-pressed="false">Foto</button>
+          </div>
+          <div id="lagu-terpilih" hidden>
+            <div class="tempat-pemutar"></div>
+            <button type="button" class="acak" id="hapus-lagu">Hapus lagu ini</button>
+          </div>
+          <div class="cari" id="kotak-cari">
+            <input id="cari-stiker" type="search" aria-label="Cari stiker" placeholder="Cari, misalnya: peluk" autocomplete="off">
+          </div>
+          <div id="gambar-sendiri" hidden>
+            <label class="unggah" for="pilih-gambar" id="tempat-unggah">
+              <svg viewBox="0 0 96 76" aria-hidden="true"><g transform="rotate(-9 34 40)"><rect x="8" y="12" width="48" height="56" rx="5"/><path d="M14 18h36v34H14Z"/></g><g transform="rotate(8 62 38)"><rect x="38" y="8" width="48" height="56" rx="5"/><path d="M44 14h36v34H44Z"/><circle cx="70" cy="24" r="4.5"/><path class="bukit" d="M44 48V40l11-11 10 10 6-5 9 8v6Z"/></g></svg>
+              <b id="ajak-unggah">Pilih foto atau gambar</b><span id="batas-unggah">Maksimal 10 MB</span>
+            </label>
+            <input id="pilih-gambar" class="berkas" type="file" accept="image/*" multiple>
+          </div>
+          <div id="hasil-stiker" aria-live="polite"></div>
+        </section>
+        </div>
+
+        <div class="bagian" data-bagian="3">
+        <div class="siap"><div id="amplop-siap" aria-hidden="true"></div><h2>Jangan dihapus lagi, ya</h2><p id="semangat"></p><p id="ringkas-lagu"></p></div>
+        <section>
+          <label for="kode">Mau dikunci? Bikin kode yang cuma kalian tahu</label>
+          <input id="kode" maxlength="30" minlength="4" autocomplete="off" placeholder="Boleh kosong, minimal 4 karakter">
+        </section>
+
+        <p class="catatan">Surat, foto, dan balasannya <b>hilang 24 jam</b> setelah disegel.</p>
+        </div>
+
+        <p class="salah" id="salah-tulis" role="alert"></p>
+      </div>
+        <div class="maju">
+          <button type="button" class="tombol-garis" id="mundur">Kembali</button>
+          <button type="button" class="utama" id="lanjut">Lanjut</button>
+          <button class="utama" id="kirim">Segel suratnya</button>
+        </div>
+    </form>
+  </main>
+
+  <!-- LAYAR 2: surat selesai, ini linknya -->
+  <main id="layar-selesai" class="sempit" hidden>
+    <div class="kecilkan" aria-hidden="true"><div id="amplop-selesai"></div></div>
+    <h1>Akhirnya, bukan draft lagi!</h1>
+    <section class="kartu">
+      <h2>Kirim ke <span id="nama-selesai"></span></h2>
+      <textarea id="caption" spellcheck="false" rows="3" maxlength="300" aria-label="Caption yang ikut dibagikan"></textarea>
+      <button type="button" class="acak" id="acak-caption">Ganti kata-katanya</button>
+      <div class="link"><input id="link-surat" readonly aria-label="Link surat"><button type="button" data-salin="link-surat">Salin</button></div>
+      <button type="button" class="utama" id="bagikan">Bagikan</button>
+      <div id="pilihan-bagi" hidden>
+        <a id="bagi-wa" href="https://wa.me/" target="_blank" rel="noopener noreferrer">WhatsApp</a>
+        <a id="bagi-telegram" href="https://t.me/" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a id="bagi-x" href="https://x.com/" target="_blank" rel="noopener noreferrer">X</a>
+        <button type="button" id="bagi-salin">Salin semua</button>
+      </div>
+      <a class="tautan" id="coba-surat">Lihat sebagai penerima</a>
+    </section>
+    <section class="kartu">
+      <h2>Simpan link ini untukmu sendiri</h2>
+      <p><b>Salin sekarang, link ini hanya muncul sekali.</b> Di sana kamu bisa melihat apakah suratnya sudah dibuka dan membaca balasannya.</p>
+      <div class="link"><input id="link-balasan" readonly aria-label="Link balasan"><button type="button" data-salin="link-balasan">Salin</button></div>
+      <a class="tombol-garis" id="coba-balasan">Buka halaman balasan</a>
+    </section>
+    <p>Kedua link berlaku sampai <b id="batas-selesai"></b>.</p>
+    <a class="tautan" href="#tulis">Tulis surat lain</a>
+  </main>
+
+  <!-- LAYAR 3: penerima membuka surat -->
+  <main id="layar-surat" class="sempit" hidden>
+    <div id="tertutup">
+      <h1 id="sapaan"></h1>
+      <p class="balon" id="petunjuk" aria-live="polite">Ketuk aku!</p>
+      <button id="amplop" type="button" aria-label="Buka surat"></button>
+      <form id="form-kode" hidden>
+        <label for="kode-buka">Eits, suratnya dikunci. Kodenya apa?</label>
+        <div class="link"><input id="kode-buka" maxlength="30" autocomplete="off" required><button>Buka</button></div>
+      </form>
+      <p class="salah" id="salah-buka" role="alert"></p>
+    </div>
+
+    <div id="terbuka" hidden>
+      <section id="lagu-baca" aria-label="Lagu untuk surat ini" hidden>
+        <div class="tempat-pemutar"></div>
+      </section>
+      <div class="lebar"><article class="kertas" id="kertas-baca">
+        <p class="baris" id="isi-untuk"></p>
+        <p id="isi-pesan"></p>
+        <div class="ruang-foto"></div>
+        <p class="baris kanan" id="isi-dari"></p>
+        <div class="stiker-area" id="stiker-baca"></div>
+      </article></div>
+      <p class="kecil" id="info-baca"></p>
+      <p class="kecil" id="sumber-baca"></p>
+      <form id="form-balas" class="kartu">
+        <label for="balasan">Jangan cuma di-read. Balas, yuk</label>
+        <textarea id="balasan" maxlength="500" rows="3" required></textarea>
+        <p class="salah" id="salah-balas" role="alert"></p>
+        <button class="utama">Kirim balasan</button>
+      </form>
+      <section class="kartu" id="habis-contoh" hidden>
+        <h2>Kebayang mau kirim ke siapa?</h2>
+        <a class="utama" id="tulis-tema-ini" href="#tulis">Tulis suratku</a>
+        <a class="tautan" href="#">Lihat tema lain</a>
+      </section>
+      <a class="tautan" id="ajak-tulis" href="#tulis">Giliranmu nulis</a>
+    </div>
+  </main>
+
+  <!-- LAYAR 4: pengirim membaca balasan -->
+  <main id="layar-balasan" class="sempit" hidden>
+    <h1 id="judul-balasan"></h1>
+    <p id="status-buka"></p>
+    <div id="daftar-balasan"></div>
+    <button type="button" class="utama" id="muat-balasan">Periksa lagi</button>
+    <a class="tautan" href="#tulis">Tulis surat lain</a>
+  </main>
+
+  <!-- LAYAR 5: link salah -->
+  <main id="layar-salah" class="sempit" hidden>
+    <h1 id="pesan-salah"></h1>
+    <a class="utama" href="#tulis">Tulis surat baru</a>
+  </main>
+
+  <script src="demo.js"></script>
+  <script src="nyumi.js"></script>
+  <script src="lucu.js"></script>
+  <script src="latar.js"></script>
+  <script src="amplop.js"></script>
+  <script src="musik.js"></script>
+  <script src="stiker.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "nyumi",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lokal": "node --env-file=.env server-lokal.js",
+    "tes": "node tes-backend.js"
+  }
+}

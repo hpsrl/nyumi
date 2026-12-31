@@ -1,0 +1,8 @@
+# File yang hanya dipakai di laptop, tidak perlu ikut online
+emojiw
+server-lokal.js
+tes-backend.js
+supabase.sql
+.env
+.env.*
+README.md
