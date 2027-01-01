@@ -1,5 +1,5 @@
 // Ada tiga tab:
-//   Stiker = stiker khas Nyumi (nyumi.js dan lucu.js). Saat mencari, hasil GIPHY menyusul di bawahnya
+//   Stiker = stiker khas Nyumi (nyumi.js dan lucu.js). Saat mencari, hasil GIPHY dan KLIPY menyusul di bawahnya
 //   Foto   = gambar pilihan pengguna sendiri
 //   Musik  = satu lagu untuk surat ini (musik.js)
 // Surat hanya menyimpan jenis dan id-nya, bukan gambar atau lagunya.
@@ -49,27 +49,170 @@ function cariDi(daftar, kata) {
   return daftar.filter((s) => s.kata.includes(topik) || potongan.some((k) => s.kata.some((n) => n.startsWith(k)))).slice(0, 60);
 }
 
-// ---------- GIPHY ----------
+// GIPHY dan KLIPY
 const alamatGambar = new Map(); // gambar milik pengguna: id -> isi atau alamatnya
 const alamatGiphy = new Map(); // id -> alamat gambar, hanya selama halaman terbuka
-let kunciGiphy;
+
+// Kamus ringkas kata stiker populer (Indonesia -> Inggris)
+const KAMUS_ID_EN = {
+  'terima kasih': 'thank you',
+  'ulang tahun': 'birthday',
+  'tahun baru': 'new year',
+  kucing: 'cat',
+  anjing: 'dog',
+  kelinci: 'bunny',
+  beruang: 'bear',
+  bebek: 'duck',
+  lucu: 'cute',
+  gemoy: 'cute',
+  imut: 'cute',
+  ngakak: 'laughing',
+  ketawa: 'laugh',
+  sedih: 'sad',
+  nangis: 'crying',
+  senang: 'happy',
+  bahagia: 'happy',
+  kangen: 'miss you',
+  rindu: 'miss you',
+  maaf: 'sorry',
+  makasih: 'thank you',
+  semangat: 'good luck',
+  cinta: 'love',
+  sayang: 'love',
+  suka: 'like',
+  peluk: 'hug',
+  malu: 'shy',
+  marah: 'angry',
+  kaget: 'shocked',
+  ngantuk: 'sleepy',
+  tidur: 'sleep',
+  lapar: 'hungry',
+  makan: 'eat',
+  minum: 'drink',
+  kopi: 'coffee',
+  bunga: 'flower',
+  hati: 'heart',
+  bintang: 'star',
+  ultah: 'birthday',
+  wisuda: 'graduation',
+  bangga: 'proud',
+  gabut: 'bored',
+  bosen: 'bored',
+};
+
+const PENANDA_ID = /\b(aku|kamu|yang|dan|di|ke|nya|banget|bgt|gak|nggak|ga|lagi|buat|buatku|buatmu|sama|dong|nih|deh|aja|saja)\b/i;
+
+// Deteksi otomatis konteks bahasa Indonesia atau Inggris
+function siapkanKataGiphy(teks) {
+  let hasil = teks.toLowerCase().trim();
+  let diterjemahkan = false;
+  let punyaKataId = PENANDA_ID.test(hasil);
+
+  for (const [id, en] of Object.entries(KAMUS_ID_EN)) {
+    const pola = new RegExp(`\\b${id}\\b`, 'gi');
+    if (pola.test(hasil)) {
+      hasil = hasil.replace(pola, en);
+      diterjemahkan = true;
+      punyaKataId = true;
+    }
+  }
+
+  hasil = hasil.replace(/\s+/g, ' ').trim();
+  const adaSisaId = PENANDA_ID.test(teks);
+  if (!punyaKataId || (diterjemahkan && !adaSisaId)) {
+    return { q: hasil, lang: 'en', asli: teks };
+  }
+  return { q: hasil, lang: 'id', asli: teks };
+}
+
+// Pengaturan kunci stiker dari server
+let kunciStiker;
+async function muatKunciStiker() {
+  if (MODE_DEMO) return { giphy: '', klipy: '' };
+  if (!kunciStiker) {
+    const r = await fetch('/api/pengaturan');
+    const data = await r.json();
+    kunciStiker = { giphy: data.giphy || '', klipy: data.klipy || '' };
+  }
+  return kunciStiker;
+}
+
 async function giphy(jalur, isian) {
-  if (MODE_DEMO) return [];
-  if (kunciGiphy === undefined) kunciGiphy = (await (await fetch('/api/pengaturan')).json()).giphy || '';
-  if (!kunciGiphy) return [];
-  const r = await fetch(`https://api.giphy.com/v1/${jalur}?${new URLSearchParams({ api_key: kunciGiphy, ...isian })}`);
+  const { giphy: kunci } = await muatKunciStiker();
+  if (!kunci) return [];
+  const r = await fetch(`https://api.giphy.com/v1/${jalur}?${new URLSearchParams({ api_key: kunci, ...isian })}`);
   if (!r.ok) throw new Error(r.status === 429 ? 'Kuota GIPHY sedang habis' : 'GIPHY tidak bisa dimuat');
   return (await r.json()).data.map((g) => {
     alamatGiphy.set(g.id, g.images.fixed_width.url);
     return { jenis: 'giphy', id: g.id, kata: [g.title || 'GIPHY'] };
   });
 }
-const cariGiphy = (kata) => giphy('stickers/search', { q: kata, limit: 16, rating: 'g' });
 
-// Surat yang memakai stiker GIPHY perlu meminta alamat gambarnya lagi
+// Ambil URL gambar KLIPY (prioritaskan ukuran md biar ringan)
+function bacaItemKlipy(list) {
+  return (list || []).map((k) => {
+    const url = k.file?.md?.webp?.url || k.file?.md?.gif?.url || k.file?.hd?.gif?.url;
+    if (!url || !k.slug) return null;
+    alamatGiphy.set(k.slug, url);
+    return { jenis: 'klipy', id: k.slug, kata: [k.title || 'KLIPY'] };
+  }).filter(Boolean);
+}
+
+async function cariKlipy(kata, lang) {
+  const { klipy: kunci } = await muatKunciStiker();
+  if (!kunci) return [];
+  const param = new URLSearchParams({
+    q: kata,
+    per_page: 16,
+    locale: lang === 'id' ? 'id_ID' : 'en_US',
+    content_filter: 'low',
+  });
+  const r = await fetch(`https://api.klipy.com/api/v1/${kunci}/gifs/search?${param}`);
+  if (!r.ok) throw new Error('KLIPY tidak bisa dimuat');
+  const json = await r.json();
+  return bacaItemKlipy(json?.data?.data);
+}
+
+// Panggil GIPHY dan KLIPY bersamaan tanpa nunggu salah satu habis
+async function cariGiphy(kata) {
+  const { q, lang, asli } = siapkanKataGiphy(kata);
+  const [resGiphy, resKlipy] = await Promise.allSettled([
+    giphy('gifs/search', { q, limit: 16, rating: 'pg', lang }),
+    cariKlipy(q, lang),
+  ]);
+
+  const listGiphy = resGiphy.status === 'fulfilled' ? resGiphy.value : [];
+  const listKlipy = resKlipy.status === 'fulfilled' ? resKlipy.value : [];
+  let hasil = [...listGiphy, ...listKlipy];
+
+  // Fallback pakai kata asli kalau keduanya kosong dan query sempat diterjemahkan
+  if (!hasil.length && q !== asli.toLowerCase().trim()) {
+    const [fbGiphy, fbKlipy] = await Promise.allSettled([
+      giphy('gifs/search', { q: asli, limit: 16, rating: 'pg', lang: 'id' }),
+      cariKlipy(asli, 'id'),
+    ]);
+    hasil = [
+      ...(fbGiphy.status === 'fulfilled' ? fbGiphy.value : []),
+      ...(fbKlipy.status === 'fulfilled' ? fbKlipy.value : []),
+    ];
+  }
+  return hasil;
+}
+
+// Muat ulang URL stiker GIPHY dan KLIPY saat penerima membuka surat
 async function siapkanGiphy(daftar) {
-  const id = [...new Set(daftar.filter((s) => s.jenis === 'giphy' && !alamatGiphy.has(s.id)).map((s) => s.id))];
-  if (id.length) await giphy('gifs', { ids: id.join(',') });
+  const { klipy: kunciKlipy } = await muatKunciStiker();
+  const idGiphy = [...new Set(daftar.filter((s) => s.jenis === 'giphy' && !alamatGiphy.has(s.id)).map((s) => s.id))];
+  if (idGiphy.length) await giphy('gifs', { ids: idGiphy.join(',') });
+
+  const slugKlipy = [...new Set(daftar.filter((s) => s.jenis === 'klipy' && !alamatGiphy.has(s.id)).map((s) => s.id))];
+  if (slugKlipy.length && kunciKlipy) {
+    const r = await fetch(`https://api.klipy.com/api/v1/${kunciKlipy}/gifs/items?slugs=${encodeURIComponent(slugKlipy.join(','))}`);
+    if (r.ok) {
+      const json = await r.json();
+      bacaItemKlipy(json?.data?.data);
+    }
+  }
 }
 
 // Membuat gambar untuk semua jenis. Mengembalikan null kalau tidak ada gambarnya.

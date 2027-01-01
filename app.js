@@ -275,7 +275,7 @@ function simpanDraf() {
 }
 function muatDraf() {
   try { draf = { ...draf, ...JSON.parse(localStorage.getItem('draf-nyumi-2')) }; } catch {}
-  draf.stiker = draf.stiker.filter((s) => s.jenis === 'nyumi' || s.jenis === 'giphy'); // gambar sendiri tidak ikut tersimpan di draf
+  draf.stiker = draf.stiker.filter((s) => s.jenis === 'nyumi' || s.jenis === 'giphy' || s.jenis === 'klipy'); // gambar sendiri tidak ikut tersimpan di draf
 }
 function isiForm() {
   for (const k of ['untuk', 'dari', 'pesan']) $(k).value = draf[k];
@@ -414,7 +414,7 @@ function sarankan() {
   if (tab === 'gambar') return sarankanGambar();
   if (tab === 'musik') return sarankanLagu();
   const kata = $('cari-stiker').value.trim();
-  if (kata) return tampilkanHasil(cariDi(STIKER_NYUMI, kata), KATA_GIPHY[bacaKonteks(kata)?.topik] || kata, `Hasil untuk “${kata}”`);
+  if (kata) return tampilkanHasil(cariDi(STIKER_NYUMI, kata), kata, `Hasil untuk “${kata}”`);
   const konteks = bacaKonteks($('pesan').value);
   const topik = konteks?.topik || TOPIK_SUASANA[draf.suasana];
   // Semua stiker Nyumi tampil, yang paling cocok di depan
