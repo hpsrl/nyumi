@@ -147,6 +147,7 @@ $('pilih-tema').replaceChildren(...Object.entries(TEMA).map(([tema, { nama }]) =
   b.dataset.tema = tema;
   const img = new Image();
   img.alt = '';
+  img.decoding = 'async';
   img.src = gambarTema(tema);
   b.append(img, nama);
   b.onclick = () => { pilihTema(tema); colek($('maskot')); };
@@ -482,6 +483,7 @@ function tombolLagu(lagu) {
   b.dataset.lagu = lagu.id;
   b.setAttribute('aria-pressed', draf.lagu?.id === lagu.id);
   img.alt = '';
+  img.decoding = 'async';
   img.loading = 'lazy';
   img.onerror = () => { img.onerror = null; img.src = SAMPUL_KOSONG; };
   img.src = lagu.sampul || SAMPUL_KOSONG;

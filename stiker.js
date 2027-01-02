@@ -143,7 +143,7 @@ async function giphy(jalur, isian) {
   const r = await fetch(`https://api.giphy.com/v1/${jalur}?${new URLSearchParams({ api_key: kunci, ...isian })}`);
   if (!r.ok) throw new Error(r.status === 429 ? 'Kuota GIPHY sedang habis' : 'GIPHY tidak bisa dimuat');
   return (await r.json()).data.map((g) => {
-    alamatGiphy.set(g.id, g.images.fixed_width.url);
+    alamatGiphy.set(g.id, g.images.fixed_width.webp || g.images.fixed_width.url);
     return { jenis: 'giphy', id: g.id, kata: [g.title || 'GIPHY'] };
   });
 }
@@ -219,6 +219,8 @@ async function siapkanGiphy(daftar) {
 function buatGambarStiker({ jenis, id, bingkai }) {
   const img = new Image();
   img.alt = '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
   const alamat = jenis === 'nyumi' ? gambarNyumi(id) : (jenis === 'gambar' ? alamatGambar : alamatGiphy).get(id);
   if (!alamat) return null;
   if (bingkai) img.onload = () => {
